@@ -1,4 +1,4 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 import httpx
 
 router = APIRouter()
@@ -7,12 +7,15 @@ router = APIRouter()
 async def get_weather():
     url = "https://api.open-meteo.com/v1/forecast?latitude=41.3887&longitude=2.159&current_weather=true"
     
-    async with httpx.AsyncClient(timeout=5) as client:
-        response = await client.get(url)
-        data = response.json()
-        
-    weather_code = data['current_weather']['weathercode']
-    temperature = data['current_weather']['temperature'] # Extracting the temperature!
+    try:
+        async with httpx.AsyncClient(timeout=5) as client:
+            response = await client.get(url)
+            response.raise_for_status()
+            data = response.json()
+        weather_code = data["current_weather"]["weathercode"]
+        temperature = data["current_weather"]["temperature"]
+    except (httpx.HTTPError, ValueError, KeyError):
+        raise HTTPException(status_code=503, detail="Weather service unavailable")
     
     if weather_code > 50:
         return {

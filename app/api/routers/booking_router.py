@@ -10,6 +10,9 @@ router = APIRouter()
 
 @router.post("/")
 def create_booking(booking: BookingCreate, db: Session = Depends(get_db)):
+    if booking.end_time <= booking.start_time:
+        raise HTTPException(status_code=400, detail="end_time must be after start_time")
+
     resource = db.query(user_orm.Resource).filter(user_orm.Resource.id == booking.resource_id).first()
     if not resource:
         raise HTTPException(status_code=404, detail="Resource not found")

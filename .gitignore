@@ -1,4 +1,34 @@
-.venv_stable/
-__pycache__/
-bot_sessions.json
+# Environment variables
 .env
+.env.*
+!.env.example
+
+# Virtual environments
+.venv/
+.venv_stable/
+venv/
+
+# Python artifacts & logs
+__pycache__/
+*.py[cod]
+*.pyo
+*.log
+
+# OS metadata
+.DS_Store
+
+# Local databases & dumps (keep legitimate .sql migrations tracked)
+*.db
+*.sqlite
+*.sqlite3
+*.dump
+
+# Bot local session state
+bot_sessions.json
+*_sessions.json
+
+# Keys & certificates
+*.pem
+*.key
+*.crt
+*.p12

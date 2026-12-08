@@ -1,14 +1,26 @@
-import customtkinter as ctk
-import requests
+import os
 import threading
 from tkinter import messagebox
+
+import customtkinter as ctk
+from dotenv import load_dotenv
+import requests
+
+load_dotenv()
 
 ctk.set_appearance_mode("dark")
 ctk.set_default_color_theme("blue")
 
-API_KEY = "REDACTED_HISTORICAL_API_KEY"
+API_KEY = os.getenv("ADMIN_API_KEY", "").strip()
+BASE_URL = os.getenv("NEXUS_API_URL", "http://127.0.0.1:8000").strip().rstrip("/")
 HEADERS = {"X-API-KEY": API_KEY}
-BASE_URL = "https://nexus-production-7bc0.up.railway.app"
+
+
+def validate_config() -> None:
+    if not API_KEY:
+        raise RuntimeError("Missing required environment variable: ADMIN_API_KEY")
+    if not BASE_URL:
+        raise RuntimeError("Missing required environment variable: NEXUS_API_URL")
 
 class NexusAdmin(ctk.CTk):
     def __init__(self):
@@ -190,10 +202,16 @@ class NexusAdmin(ctk.CTk):
         ctk.CTkButton(self.add_win, text="Save to Nexus", command=self.save_new_resource).pack(pady=20)
 
     def save_new_resource(self):
+        try:
+            category_id = int(self.entry_cat.get())
+        except ValueError:
+            messagebox.showerror("Invalid Input", "Category ID must be an integer.")
+            return
+
         payload = {
             "name": self.entry_name.get(),
             "description": self.entry_desc.get(),
-            "category_id": int(self.entry_cat.get())
+            "category_id": category_id,
         }
         def task():
             url = f"{BASE_URL}/resources/"
@@ -234,10 +252,16 @@ class NexusAdmin(ctk.CTk):
         ctk.CTkButton(self.edit_res_win, text="Update Resource", command=lambda: self.save_edit_resource(item['id'])).pack(pady=20)
 
     def save_edit_resource(self, resource_id):
+        try:
+            category_id = int(self.edit_r_cat.get())
+        except ValueError:
+            messagebox.showerror("Invalid Input", "Category ID must be an integer.")
+            return
+
         payload = {
             "name": self.edit_r_name.get(),
             "description": self.edit_r_desc.get(),
-            "category_id": int(self.edit_r_cat.get())
+            "category_id": category_id,
         }
         def task():
             url = f"{BASE_URL}/resources/{resource_id}"
@@ -406,5 +430,6 @@ class NexusAdmin(ctk.CTk):
 
 
 if __name__ == "__main__":
+    validate_config()
     app = NexusAdmin()
     app.mainloop()

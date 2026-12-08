@@ -1,17 +1,48 @@
-import os
+"""Nexus Telegram Bot (PROTOTYPE ONLY).
+
+This client is an experimental prototype for demonstrating remote gear browsing
+and booking flows. Secure Telegram account linking and per-user authentication
+(such as OTP, JWT, or database-backed identity verification) are NOT implemented.
+
+Do NOT treat this bot or its email-only lookup as production-ready authentication.
+Email-only prototype login is disabled by default unless
+`ALLOW_INSECURE_TELEGRAM_LOGIN=true` is explicitly set in the environment.
+"""
+
+from datetime import datetime, timedelta
 import json
-import telebot
-from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton
+import os
+
 from dotenv import load_dotenv
 import requests
-from datetime import datetime, timedelta
+import telebot
+from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton
 
 load_dotenv()
-TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
-API_URL = "https://nexus-production-7bc0.up.railway.app"
 
-API_KEY = "REDACTED_HISTORICAL_API_KEY"
+TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+API_URL = os.getenv("NEXUS_API_URL", "http://127.0.0.1:8000").strip().rstrip("/")
+API_KEY = os.getenv("ADMIN_API_KEY", "").strip()
 HEADERS = {"X-API-KEY": API_KEY}
+ALLOW_INSECURE_PROTOTYPE_LOGIN = (
+    os.getenv("ALLOW_INSECURE_TELEGRAM_LOGIN", "").strip().lower() == "true"
+)
+
+PROTOTYPE_AUTH_DISABLED_MSG = (
+    "⚠️ Nexus Telegram Bot (Prototype Only)\n\n"
+    "Email-only login is disabled by default because secure account linking is "
+    "not implemented. Use the Admin Dashboard or API directly."
+)
+
+
+def validate_config() -> None:
+    if not TOKEN:
+        raise RuntimeError("Missing required environment variable: TELEGRAM_BOT_TOKEN")
+    if not API_KEY:
+        raise RuntimeError("Missing required environment variable: ADMIN_API_KEY")
+    if not API_URL:
+        raise RuntimeError("Missing required environment variable: NEXUS_API_URL")
+
 
 bot = telebot.TeleBot(TOKEN)
 
@@ -48,22 +79,43 @@ def show_main_menu(chat_id):
 
 @bot.message_handler(commands=['start', 'help'])
 def send_welcome(message):
+    if not ALLOW_INSECURE_PROTOTYPE_LOGIN:
+        bot.reply_to(message, PROTOTYPE_AUTH_DISABLED_MSG)
+        return
+
     if message.chat.id in user_sessions:
         show_main_menu(message.chat.id)
     else:
-        msg = bot.reply_to(message, "Welcome to Nexus! Please enter your registered email to log in:")
+        msg = bot.reply_to(
+            message,
+            "⚠️ [PROTOTYPE MODE] Enter your registered email to continue "
+            "(not secure authentication):",
+        )
         bot.register_next_step_handler(msg, process_login)
 
 def process_login(message):
+    if not ALLOW_INSECURE_PROTOTYPE_LOGIN:
+        bot.send_message(message.chat.id, PROTOTYPE_AUTH_DISABLED_MSG)
+        return
+
+    if not message.text:
+        msg = bot.send_message(message.chat.id, "Please send a valid email address as text.")
+        bot.register_next_step_handler(msg, process_login)
+        return
+
     email = message.text.strip()
     try:
-        users = requests.get(f"{API_URL}/users/", headers=HEADERS, timeout=5).json()
+        response = requests.get(f"{API_URL}/users/", headers=HEADERS, timeout=5)
+        if response.status_code != 200:
+            bot.send_message(message.chat.id, "API Authentication Error.")
+            return
+        users = response.json()
         user = next((u for u in users if u['email'].lower() == email.lower()), None)
         
         if user:
             user_sessions[message.chat.id] = user['id']
             save_sessions()
-            bot.send_message(message.chat.id, f"✅ Verified! Welcome back, {user['name']}.")
+            bot.send_message(message.chat.id, f"✅ Verified (Prototype)! Welcome back, {user['name']}.")
             show_main_menu(message.chat.id)
         else:
             msg = bot.send_message(message.chat.id, "❌ Access Denied. Email not found. Try again or contact Admin.")
@@ -74,6 +126,10 @@ def process_login(message):
 @bot.callback_query_handler(func=lambda call: True)
 def callback_query(call):
     bot.answer_callback_query(call.id)
+
+    if not ALLOW_INSECURE_PROTOTYPE_LOGIN:
+        bot.send_message(call.message.chat.id, PROTOTYPE_AUTH_DISABLED_MSG)
+        return
 
     if call.message.chat.id not in user_sessions:
         bot.send_message(call.message.chat.id, "Session expired. Type /start to log in.")
@@ -219,4 +275,5 @@ def show_resources(message, category_id):
         bot.send_message(message.chat.id, "❌ Connection Error fetching resources.")
 
 if __name__ == "__main__":
+    validate_config()
     bot.infinity_polling()
