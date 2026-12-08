@@ -15,6 +15,14 @@ Nexus manages shared equipment and studio resources across three layers:
 1. **Admin Dashboard (`admin_dashboard.py`):** A CustomTkinter desktop GUI for viewing active bookings and Barcelona weather, and creating, editing, or deleting users and resources via the API.
 2. **Telegram Bot Prototype (`bot_handler.py`):** An experimental `pyTelegramBotAPI` client demonstrating remote category browsing and booking flows. **Prototype only — not production-ready** (see [Telegram Prototype & Security Limitations](#security-limitations)).
 
+## Project Status
+
+Nexus is a local portfolio and learning project developed to demonstrate a resource and equipment booking system using FastAPI, SQLAlchemy, PostgreSQL, and CustomTkinter.
+
+- **Deployment:** Not currently deployed or publicly hosted. The application is intended to run locally.
+- **Database:** A PostgreSQL database must be configured locally. Set the `DATABASE_URL` variable in your local `.env` file before starting the API.
+- **Telegram integration:** Experimental prototype only. It is disabled by default and is not intended for production use. Secure Telegram account linking has not been implemented.
+
 ## Installation
 
 1. Clone the repository and create a virtual environment:
